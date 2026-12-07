@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000510" />
+  <title>Annuaire de décembre — MELA-31</title>
+  <link rel="icon" href="favicon.webp" type="image/webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="grain">
+  <div class="auth">
+    <div class="auth__main">
+      <header class="auth__top">
+        <a href="./" class="logo">
+          <img class="logo__img" src="images/verre.webp" alt="" width="32" height="32" />
+          <span class="logo__text">MELA-31</span>
+        </a>
+      </header>
+
+      <main class="auth__body">
+        <div class="auth__wrap">
+          <div class="auth-card" id="card">
+            <h1 class="auth-card__title">Tes jours de décembre</h1>
+            <p class="auth-card__sub">Inscris-toi dans l'annuaire du séminaire MELA&nbsp;31 et coche les jours où tu as bu depuis le <strong>1<sup>er</sup>&nbsp;décembre</strong>.</p>
+
+            <p class="notice notice--error" id="form-error" role="alert" hidden></p>
+
+            <form class="form" id="form" novalidate>
+              <div class="form__row">
+                <div class="field">
+                  <label for="f-nom">Nom</label>
+                  <input id="f-nom" name="nom" required autocomplete="family-name" maxlength="50" />
+                  <p class="field__error" id="f-nom-msg" aria-live="polite" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="f-prenom">Prénom</label>
+                  <input id="f-prenom" name="prenom" required autocomplete="given-name" maxlength="50" />
+                  <p class="field__error" id="f-prenom-msg" aria-live="polite" hidden></p>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="f-telephone">Numéro de téléphone</label>
+                <input id="f-telephone" name="telephone" type="tel" inputmode="tel" required autocomplete="tel" maxlength="16" />
+                <p class="field__hint" id="f-telephone-hint">Chiffres uniquement. Ex. : 0814382782 ou +243…</p>
+                <p class="field__error" id="f-telephone-msg" aria-live="polite" hidden></p>
+              </div>
+
+              <fieldset class="field days" id="f-jours">
+                <legend>Les jours où tu as bu</legend>
+                <div class="days__grid" id="days"></div>
+                <div class="days__tools">
+                  <span class="field__hint" id="days-count">Aucun jour coché</span>
+                  <button type="button" class="days__all" id="days-all">Tout cocher</button>
+                </div>
+                <p class="field__error" id="f-jours-msg" aria-live="polite" hidden></p>
+              </fieldset>
+
+              <!-- champ piège : invisible pour les humains, rempli par les robots -->
+              <div class="hp" aria-hidden="true">
+                <label for="f-site">Ne pas remplir</label>
+                <input id="f-site" name="site" tabindex="-1" autocomplete="off" />
+              </div>
+
+              <button class="btn-primary btn-block" id="submit">Valider</button>
+            </form>
+          </div>
+
+          <div class="auth-card" id="done" hidden>
+            <h1 class="auth-card__title">C'est noté&nbsp;!</h1>
+            <p class="auth-card__sub" id="done-text">Merci, ton inscription a bien été enregistrée.</p>
+            <button type="button" class="btn-secondary btn-block auth__back" id="again">Inscrire quelqu'un d'autre</button>
+          </div>
+        </div>
+      </main>
+
+      <footer class="auth__foot">
+        <span>© <span id="year">2026</span> MELA-31</span>
+        <span>Design par Prospere Engeba</span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
