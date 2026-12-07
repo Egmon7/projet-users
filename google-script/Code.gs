@@ -9,7 +9,8 @@ const TZ = 'Africa/Kinshasa';
 const SHEET_NAME = 'Inscriptions';
 const HEADERS = ['Inscrit le', 'Mis à jour le', 'Nom', 'Prénom', 'Téléphone', 'Jours', 'Nombre de jours'];
 const MAX_BODY = 2000;          // octets acceptés par envoi
-const MAX_PER_MINUTE = 40;      // envois acceptés par minute, tous visiteurs confondus
+const MAX_PER_MINUTE = 300;     // envois acceptés par minute, tous visiteurs confondus (anti-abus)
+const LOCK_WAIT_MS = 25000;     // attente maximale de son tour quand beaucoup de monde envoie en même temps
 
 // ---------------------------------------------------------------- validation
 
@@ -97,7 +98,7 @@ function doPost(e) {
     // champ piège rempli = robot : on fait semblant que tout va bien, sans rien écrire
     if (str(body.site)) return reply({ ok: true, total: 0 });
 
-    if (!allowRate()) return reply({ ok: false, message: 'Trop d’envois en ce moment. Réessaie dans une minute.' });
+    if (!allowRate()) return reply({ ok: false, retry: true, message: 'Trop d’envois en ce moment. Réessaie dans une minute.' });
 
     const maxDay = lastAllowedDay();
     if (maxDay === 0) return reply({ ok: false, message: 'Le formulaire ouvre le 1er décembre.' });
@@ -105,16 +106,19 @@ function doPost(e) {
     const res = validate(body, maxDay);
     if (!res.ok) return reply({ ok: false, errors: res.errors, message: 'Vérifie les champs en rouge.' });
 
+    // Une seule écriture à la fois : les envois simultanés font la queue (jusqu'à 25 s) au lieu de se marcher dessus.
     const lock = LockService.getScriptLock();
-    if (!lock.tryLock(10000)) return reply({ ok: false, message: 'Serveur occupé, réessaie dans un instant.' });
+    if (!lock.tryLock(LOCK_WAIT_MS)) return reply({ ok: false, retry: true, message: 'Beaucoup de monde en ce moment, réessaie dans un instant.' });
     try {
-      return reply(save(res.values));
+      const out = save(res.values);
+      SpreadsheetApp.flush();   // écriture terminée AVANT de laisser passer le suivant (sinon doublons possibles)
+      return reply(out);
     } finally {
       lock.releaseLock();
     }
   } catch (err) {
     console.error(err);
-    return reply({ ok: false, message: 'Erreur du serveur, réessaie plus tard.' });
+    return reply({ ok: false, retry: true, message: 'Erreur du serveur, réessaie dans un instant.' });
   }
 }
 
@@ -153,16 +157,17 @@ function save(v) {
   const last = sh.getLastRow();
 
   if (last > 1) {
-    const phones = sh.getRange(2, 5, last - 1, 1).getValues();
-    for (let i = 0; i < phones.length; i++) {
-      if (String(phones[i][0]) === v.telephone) {
-        const row = i + 2;
-        const before = parseDays(sh.getRange(row, 6).getValue());
-        const merged = [...new Set(before.concat(v.jours))].sort((a, b) => a - b);
-        sh.getRange(row, 2).setValue(now);
-        sh.getRange(row, 6, 1, 2).setValues([[merged.join(', '), String(merged.length)]]);
-        return { ok: true, updated: true, total: merged.length };
-      }
+    // recherche directe du numéro dans la colonne Téléphone (plus rapide que tout relire)
+    const cell = sh.getRange(2, 5, last - 1, 1).createTextFinder(v.telephone).matchEntireCell(true).findNext();
+    if (cell) {
+      const row = cell.getRow();
+      const current = sh.getRange(row, 1, 1, HEADERS.length).getValues()[0];
+      const merged = [...new Set(parseDays(current[5]).concat(v.jours))].sort((a, b) => a - b);
+      current[1] = now;
+      current[5] = merged.join(', ');
+      current[6] = String(merged.length);
+      sh.getRange(row, 1, 1, HEADERS.length).setValues([current]);
+      return { ok: true, updated: true, total: merged.length };
     }
   }
 

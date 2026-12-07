@@ -149,20 +149,19 @@
 
     submit.disabled = true;
     submit.textContent = 'Envoi…';
+    const payload = JSON.stringify({
+      nom: $('f-nom').value.trim(),
+      prenom: $('f-prenom').value.trim(),
+      telephone: $('f-telephone').value.trim(),
+      jours,
+      site: $('f-site').value,
+    });
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        // text/plain : pas de requête préalable CORS, accepté par Google Apps Script
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          nom: $('f-nom').value.trim(),
-          prenom: $('f-prenom').value.trim(),
-          telephone: $('f-telephone').value.trim(),
-          jours,
-          site: $('f-site').value,
-        }),
-      });
-      const data = await res.json();
+      const data = await send(endpoint, payload);
+      if (!data) {
+        showFormError("L'envoi n'a pas abouti malgré plusieurs essais. Vérifie ta connexion et réessaie dans une minute.");
+        return;
+      }
       if (!data.ok) {
         if (data.errors) {
           for (const [k, msg] of Object.entries(data.errors)) if ($(`f-${k}`)) setError(k, msg);
@@ -182,6 +181,39 @@
       submit.textContent = 'Valider';
     }
   });
+
+  // Envoi avec nouveaux essais automatiques : quand beaucoup de monde valide en même temps,
+  // Google peut refuser ou répondre lentement. Renvoyer est sans risque (les jours fusionnent,
+  // jamais de doublon). Renvoie la réponse du serveur, ou null si tous les essais ont échoué.
+  async function send(endpoint, payload) {
+    const delays = [0, 2000, 5000, 10000];
+    let last = null;
+    for (let i = 0; i < delays.length; i++) {
+      if (delays[i]) {
+        submit.textContent = 'Beaucoup de monde, nouvel essai…';
+        await new Promise((r) => setTimeout(r, delays[i] + Math.random() * 1500));
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 40000);
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          // text/plain : pas de requête préalable CORS, accepté par Google Apps Script
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload,
+          signal: ctrl.signal,
+        });
+        const data = await res.json();          // une page d'erreur Google (quota) n'est pas du JSON → nouvel essai
+        if (data.ok || !data.retry) return data; // succès, ou champ refusé : inutile de réessayer
+        last = data;
+      } catch {
+        // réseau coupé, délai dépassé ou réponse illisible : on réessaie
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return last;
+  }
 
   function showFormError(msg) {
     formError.textContent = msg;
